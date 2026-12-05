@@ -101,7 +101,7 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
 <body>
 <main>
   <h1>PPF calculator</h1>
-  <p class="sub">Year‑by‑year Public Provident Fund growth, with your current balance, the original maturity and any 5‑year extension blocks.</p>
+  <p class="sub">Year‑by‑year Public Provident Fund growth, with your current balance, the original maturity and any 5‑year extension blocks. Your inputs are saved in this browser. <button type="button" class="remove" id="resetAll">Reset all</button></p>
 
   <div class="summary">
     <div class="stat"><div class="k">Net investment</div><div class="v" id="sInv">–</div></div>
@@ -232,6 +232,7 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
   const idxLabel = i => MONTHS[i % 12] + " " + Math.floor(i / 12);
 
   function calc(){
+    save();
     const monthly = +$("monthly").value || 0;
     const rate = Math.max(0, +$("rate").value || 0);
     const bal0 = Math.max(0, +$("balance").value || 0);
@@ -329,7 +330,7 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
       ms.appendChild(li);
     });
 
-    $("sInv").textContent = fmt(totInv + totWd);
+    $("sInv").textContent = fmt(bal0 + totInv + totWd);
     $("sInt").textContent = fmt(totInt);
     $("sFinal").textContent = fmt(bal);
     $("wdStat").hidden = totWd <= 0;
@@ -377,9 +378,56 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
     Object.keys(overrides).forEach(k => delete overrides[k]);
     calc();
   });
-  const startY = new Date().getFullYear() + 1;
-  $("asOf").value = startY + "-04-01";
-  $("maturity").value = (startY + 1 + 15) + "-03-31";
+  const KEY = "ppf-calc-v1";
+  let loading = false;
+  const amtLabelFor = v => v === "yearly" ? "Yearly investment (₹)" : v === "without" ? "Yearly withdrawal (₹, negative)" : "Monthly investment (₹)";
+  function save(){
+    if(loading) return;
+    try{
+      const exts = [...$("exts").querySelectorAll(".ext")].map(el => ({
+        mode: el.querySelector(".mode").value, amt: el.querySelector(".amt").value,
+        rate: el.querySelector(".erate").value, infl: el.querySelector(".infl").value
+      }));
+      localStorage.setItem(KEY, JSON.stringify({
+        freq: $("freq").value, monthly: $("monthly").value, rate: $("rate").value,
+        balance: $("balance").value, asOf: $("asOf").value, maturity: $("maturity").value,
+        matTouched, exts, overrides, openGroups: [...openGroups]
+      }));
+    }catch(e){}
+  }
+  function load(){
+    let d = null;
+    try{ d = JSON.parse(localStorage.getItem(KEY) || "null"); }catch(e){ d = null; }
+    if(!d) return false;
+    loading = true;
+    try{
+      ["freq","monthly","rate","balance","asOf","maturity"].forEach(k => { if(d[k] !== undefined) $(k).value = d[k]; });
+      $("amtLbl").textContent = $("freq").value === "yearly" ? "Yearly investment (₹)" : "Monthly investment (₹)";
+      matTouched = !!d.matTouched;
+      Object.assign(overrides, d.overrides || {});
+      (d.openGroups || []).forEach(g => openGroups.add(g));
+      (d.exts || []).forEach(x => {
+        addExt();
+        const el = [...$("exts").querySelectorAll(".ext")].pop();
+        el.querySelector(".mode").value = x.mode;
+        el.querySelector(".amt").value = x.amt;
+        el.querySelector(".erate").value = x.rate;
+        el.querySelector(".infl").value = x.infl;
+        el.querySelector(".amtText").textContent = amtLabelFor(x.mode);
+      });
+    }catch(e){}
+    loading = false;
+    return true;
+  }
+  $("resetAll").addEventListener("click", () => {
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    location.reload();
+  });
+  if(!load()){
+    const startY = new Date().getFullYear() + 1;
+    $("asOf").value = startY + "-04-01";
+    $("maturity").value = (startY + 1 + 15) + "-03-31";
+  }
   calc();
 })();
 </script>

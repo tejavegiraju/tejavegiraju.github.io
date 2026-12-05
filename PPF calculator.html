@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPF calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3F6F5; --surface:#FFFFFF; --ink:#15302B; --muted:#5C716C;
+  --accent:#0E6B4F; --accent-soft:#E2F1EB; --int:#2B4C7E; --line:#D5DEDB; --stripe:#F7FAF9; --warn:#9A4B00;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1715; --surface:#16211E; --ink:#E3ECE9; --muted:#97AAA5;
+    --accent:#4FC29A; --accent-soft:#1C3229; --int:#8FB2E8; --line:#2A3834; --stripe:#1A2723; --warn:#F0A75A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1715; --surface:#16211E; --ink:#E3ECE9; --muted:#97AAA5;
+  --accent:#4FC29A; --accent-soft:#1C3229; --int:#8FB2E8; --line:#2A3834; --stripe:#1A2723; --warn:#F0A75A;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5}
+main{max-width:980px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(1.7rem,4vw,2.3rem);font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px;max-width:62ch}
+h2{font-size:1.05rem;font-weight:700;margin:0 0 12px}
+details.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:16px}
+details.panel>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-radius:10px}
+details.panel>summary::-webkit-details-marker{display:none}
+details.panel>summary h2{margin:0}
+details.panel>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s;margin-right:4px}
+details.panel[open]>summary::after{transform:rotate(-135deg)}
+details.panel>summary:hover{background:var(--stripe)}
+details.panel>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel-body{padding:0 18px 18px}
+details.sub-panel{margin:16px 0 0;background:var(--stripe)}
+details.sub-panel>summary{padding:10px 14px}
+details.sub-panel>summary h2{font-size:.95rem}
+details.sub-panel>summary:hover{background:var(--accent-soft)}
+details.sub-panel .panel-body{padding:0 14px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 16px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600;color:var(--muted)}
+input,select{font:inherit;font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:.8rem;color:var(--muted);font-weight:500}
+.warn{color:var(--warn);font-size:.85rem;margin:8px 0 0}
+.ext{border-left:4px solid var(--accent);background:var(--stripe);border-radius:0 8px 8px 0;padding:12px 14px;margin-top:12px}
+.ext-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.ext-head strong{font-size:.95rem}
+.ext-head span{color:var(--muted);font-size:.82rem;font-weight:500}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:6px;border:1px solid var(--accent);padding:8px 14px}
+.add{background:var(--accent);color:var(--surface);margin-top:14px}
+.remove{background:transparent;color:var(--muted);border-color:var(--line);padding:4px 10px;font-size:.82rem}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .k{font-size:.82rem;color:var(--muted);font-weight:600}
+.stat .v{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.stat.final{background:var(--accent-soft);border-color:var(--accent)}
+.stat.final .v{color:var(--accent)}
+.milestones{font-size:.88rem;color:var(--muted);margin:0 0 12px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px}
+.milestones b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+thead th{font-size:.8rem;color:var(--muted);font-weight:700;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--surface)}
+tbody tr:nth-child(even){background:var(--stripe)}
+tbody tr.seg-start td{border-top:2px solid var(--accent)}
+td.int{color:var(--int)}
+td.tag{color:var(--muted);font-size:.85rem}
+tfoot td{font-weight:800;border-top:2px solid var(--ink);background:var(--accent-soft)}
+.tablebar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+td.invcell{padding:4px 8px}
+td.invcell input{width:130px;text-align:right;padding:5px 8px;font-variant-numeric:tabular-nums;background:transparent;border-color:transparent;border-bottom:1px dashed var(--muted);border-radius:4px}
+td.invcell input:hover,td.invcell input:focus{border-color:var(--line);background:var(--bg)}
+td.invcell.edited input{border:1px solid var(--accent);background:var(--accent-soft);font-weight:700}
+td.invcell.neg input{color:var(--warn)}
+.undo{background:transparent;border:none;color:var(--muted);padding:2px 6px;font-size:1rem;line-height:1}
+tr.grp td{background:var(--accent-soft);font-weight:700;border-top:1px solid var(--line)}
+.grp-btn{background:none;border:none;padding:0;color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:10px;text-align:left}
+.grp-btn .chev{width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+.grp-btn[aria-expanded="true"] .chev{transform:rotate(45deg)}
+.grp-btn .tag{font-weight:500;color:var(--muted);font-size:.82rem}
+tr.det td:first-child{padding-left:30px}
+td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
+.note{font-size:.8rem;color:var(--muted);margin-top:12px;max-width:75ch}
+</style>
+</head>
+<body>
+<main>
+  <h1>PPF calculator</h1>
+  <p class="sub">Year‑by‑year Public Provident Fund growth, with your current balance, the original maturity and any 5‑year extension blocks.</p>
+
+  <div class="summary">
+    <div class="stat"><div class="k">Net investment</div><div class="v" id="sInv">–</div></div>
+    <div class="stat"><div class="k">Total interest</div><div class="v" id="sInt">–</div></div>
+    <div class="stat" id="wdStat" hidden><div class="k">Total withdrawn</div><div class="v" id="sWd">–</div></div>
+    <div class="stat final"><div class="k">Final balance</div><div class="v" id="sFinal">–</div></div>
+  </div>
+  <ul class="milestones" id="milestones"></ul>
+
+  <details class="panel" open>
+    <summary><h2>Contribution and rate</h2></summary>
+    <div class="panel-body">
+    <div class="grid">
+      <label>Invest
+        <select id="freq"><option value="monthly">Monthly</option><option value="yearly">Yearly, once in April</option></select>
+      </label>
+      <label><span id="amtLbl">Monthly investment (₹)</span>
+        <input id="monthly" type="number" step="100" value="12500">
+        <span class="hint">Negative = withdrawal, once a year in April, with ₹500 minimum deposit</span>
+      </label>
+      <label>Interest rate (% per year)
+        <input id="rate" type="number" min="0" step="0.05" value="7.1">
+      </label>
+    </div>
+    <p class="warn" id="limitWarn" hidden></p>
+    <details class="panel sub-panel">
+    <summary><h2>Current account</h2></summary>
+    <div class="panel-body">
+    <div class="grid">
+      <label>Balance as on
+        <input id="asOf" type="date" value="2026-04-01">
+        <span class="hint">Calculation starts this month</span>
+      </label>
+      <label>Current balance (₹)
+        <input id="balance" type="number" min="0" step="1000" value="0">
+      </label>
+      <label>Maturity date
+        <input id="maturity" type="date" value="2042-03-31">
+        <span class="hint">Auto: 31 March, 15 years after the start date’s FY ends. Edit to override.</span>
+      </label>
+    </div>
+    </div>
+    </details>
+    </div>
+  </details>
+
+  <details class="panel" open>
+    <summary><h2>Extensions after maturity</h2></summary>
+    <div class="panel-body">
+    <p class="hint" style="margin:0">Each block adds 5 years. Leave empty to stop at maturity. A negative amount means a withdrawal, taken once a year in April; with contribution, ₹500 minimum is still deposited each year. A negative monthly amount is withdrawn as 12× that, in one go.</p>
+    <div id="exts"></div>
+    <button class="add" id="addExt" type="button">Add 5‑year extension</button>
+    </div>
+  </details>
+
+  <details class="panel" open>
+    <summary><h2>Yearly table</h2></summary>
+    <div class="panel-body">
+  <div class="tablebar">
+    <span class="hint">Type in the Investment column to change any year. Use a minus number for a withdrawal.</span>
+    <button type="button" class="remove" id="clearEdits">Clear edits</button>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>Financial year</th><th>Period</th><th>Opening</th><th>Investment / withdrawal</th><th>Interest</th><th>Closing total</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+      <tfoot id="foot"></tfoot>
+    </table>
+  </div>
+    </div>
+  </details>
+  <p class="note">Assumes each deposit is made before the 5th, so it earns interest that month. Yearly deposits go in once per financial year, in April (or the first month of the calculation if it starts mid‑year), so they earn interest for the whole year. A negative amount in the inputs withdraws once per financial year in April, after the ₹500 minimum deposit (none in a without‑contribution block). An edited year replaces that year’s scheduled deposits with your amount, applied in April; a withdrawal can’t take the balance below zero. PPF allows one withdrawal a year; in a with‑contribution extension, the total over the block is capped at 60% of the balance at its start. Interest is worked out monthly on the balance and credited every 31 March, as PPF rules do. Yearly deposits are capped at ₹1,50,000 by law; the page warns if your inputs go above that.</p>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const fmt = n => "₹" + Math.round(n).toLocaleString("en-IN");
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  let extCount = 0;
+  const overrides = {};
+  const openGroups = new Set();
+
+  function addExt(){
+    extCount++;
+    const wrap = document.createElement("div");
+    wrap.className = "ext";
+    wrap.innerHTML =
+      '<div class="ext-head"><div><strong class="ext-title"></strong> <span class="ext-range"></span></div>' +
+      '<button type="button" class="remove">Remove</button></div>' +
+      '<div class="grid">' +
+        '<label>Contribution<select class="mode"><option value="monthly">With contribution – monthly</option><option value="yearly">With contribution – yearly</option><option value="without">Without contribution</option></select></label>' +
+        '<label class="amtLabel"><span class="amtText">Monthly investment (₹)</span><input class="amt" type="number" step="100"></label>' +
+        '<label>Interest rate (%)<input class="erate" type="number" min="0" step="0.05"></label>' +
+      '</div>';
+    const prev = [...$("exts").querySelectorAll(".ext")].pop();
+    const src = prev
+      ? {amt: prev.querySelector(".amt").value, mode: prev.querySelector(".mode").value, rate: prev.querySelector(".erate").value}
+      : {amt: $("monthly").value, mode: $("freq").value, rate: $("rate").value};
+    wrap.querySelector(".amt").value = src.amt;
+    wrap.querySelector(".mode").value = src.mode;
+    wrap.querySelector(".amtText").textContent = src.mode === "yearly" ? "Yearly investment (₹)" : src.mode === "without" ? "Yearly withdrawal (₹, negative)" : "Monthly investment (₹)";
+    wrap.querySelector(".erate").value = src.rate;
+    wrap.querySelector(".remove").addEventListener("click", () => { wrap.remove(); calc(); });
+    wrap.querySelector(".mode").addEventListener("change", e => {
+      const v = e.target.value, amt = wrap.querySelector(".amt");
+      wrap.querySelector(".amtText").textContent = v === "yearly" ? "Yearly investment (₹)" : v === "without" ? "Yearly withdrawal (₹, negative)" : "Monthly investment (₹)";
+      if(v === "without" && +amt.value > 0) amt.value = 0;
+      if(v === "yearly" && +amt.value === 12500) amt.value = 150000;
+      if(v === "monthly" && +amt.value === 150000) amt.value = 12500;
+      calc();
+    });
+    wrap.querySelectorAll("input").forEach(i => i.addEventListener("input", calc));
+    $("exts").appendChild(wrap);
+    calc();
+  }
+
+  function parseDate(v){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
+    return m ? {y:+m[1], m:+m[2]-1, d:+m[3]} : null;
+  }
+  const idxLabel = i => MONTHS[i % 12] + " " + Math.floor(i / 12);
+
+  function calc(){
+    const monthly = +$("monthly").value || 0;
+    const rate = Math.max(0, +$("rate").value || 0);
+    const bal0 = Math.max(0, +$("balance").value || 0);
+    const a = parseDate($("asOf").value), mt = parseDate($("maturity").value);
+    const rows = $("rows"), foot = $("foot"), ms = $("milestones");
+    rows.innerHTML = ""; foot.innerHTML = ""; ms.innerHTML = "";
+    if(!a || !mt){ rows.innerHTML = '<tr><td colspan="6">Enter both dates to see the yearly table.</td></tr>'; return; }
+
+    const startIdx = a.y * 12 + a.m;
+    const matIdx = mt.y * 12 + mt.m + (mt.d > 1 ? 1 : 0); // exclusive
+    if(matIdx <= startIdx){ rows.innerHTML = '<tr><td colspan="6">Maturity date must be after the balance date.</td></tr>'; return; }
+
+    // Build segments
+    const freq = $("freq").value;
+    const yearlyAmt = (dep, f) => f === "yearly" ? dep : dep * 12;
+    const segs = [{name:"Original", from:startIdx, to:matIdx, dep:monthly, freq, rate}];
+    let cursor = matIdx;
+    let overCap = yearlyAmt(monthly, freq) > 150000;
+    $("exts").querySelectorAll(".ext").forEach((el, i) => {
+      const mode = el.querySelector(".mode").value;
+      const without = mode === "without";
+      const raw = +el.querySelector(".amt").value || 0;
+      const dep = without ? Math.min(0, raw) : raw;
+      const r = Math.max(0, +el.querySelector(".erate").value || 0);
+      if(yearlyAmt(dep, mode) > 150000) overCap = true;
+      segs.push({name:"Extension " + (i + 1), from:cursor, to:cursor + 60, dep, freq: without ? "yearly" : mode, noMin: without, rate:r});
+      el.querySelector(".ext-title").textContent = "Extension " + (i + 1) + (without ? (dep < 0 ? " – without contribution, withdrawing" : " – without contribution") : dep < 0 ? " – with contribution, withdrawing (₹500 deposit)" : mode === "yearly" ? " – yearly contribution" : " – monthly contribution");
+      el.querySelector(".ext-range").textContent = idxLabel(cursor) + " to " + idxLabel(cursor + 59);
+      cursor += 60;
+    });
+    if(Object.values(overrides).some(v => v > 150000)) overCap = true;
+    const w = $("limitWarn");
+    w.hidden = !overCap;
+    w.textContent = "Above ₹1,50,000 a year: PPF accepts at most ₹1,50,000 per financial year. Extra deposits earn no interest.";
+
+    // Simulate month by month
+    let bal = bal0, accr = 0, totInv = 0, totInt = 0, totWd = 0;
+    let fy = null, lastSeg = null;
+    const out = [], milestones = [];
+    segs.forEach((s, si) => {
+      for(let i = s.from; i < s.to; i++){
+        const y = Math.floor(i / 12), m = i % 12;
+        if(!fy){ fy = {label: m >= 3 ? y + "–" + String(y + 1).slice(2) : (y - 1) + "–" + String(y).slice(2), open: bal, inv:0, int:0, segs:new Set(), start: si !== lastSeg, yearlyDone:false}; }
+        fy.segs.add(s.name);
+        let dep = 0;
+        if(overrides[fy.label] !== undefined){ if(!fy.ovDone){ dep = Math.max(overrides[fy.label], -bal); if(dep < 0) fy.wd = (fy.wd || 0) - dep; fy.ovDone = true; fy.edited = true; } }
+        else if(s.dep < 0){ if(!fy.yearlyDone){ fy.yearlyDone = true; const wd = s.freq === "yearly" ? -s.dep : -s.dep * 12; const minDep = s.noMin ? 0 : 500; dep = Math.max(minDep - wd, -bal); fy.wd = (fy.wd || 0) + (minDep - dep); } }
+        else if(s.freq === "yearly"){ if(!fy.yearlyDone){ dep = s.dep; fy.yearlyDone = true; } }
+        else dep = s.dep;
+        bal += dep; fy.inv += dep;
+        accr += bal * s.rate / 1200;
+        const fyEnd = m === 2, last = i === s.to - 1;
+        if(fyEnd || (last && si === segs.length - 1)){
+          bal += accr; fy.int += accr; accr = 0;
+          fy.close = bal;
+          totInv += fy.inv; totInt += fy.int; totWd += fy.wd || 0;
+          out.push(fy); fy = null; lastSeg = si;
+        }
+        if(last) milestones.push({name:s.name, at:i, bal: bal + accr});
+      }
+    });
+
+    const groups = [];
+    out.forEach(r => {
+      const g = [...r.segs].pop();
+      let cur = groups[groups.length - 1];
+      if(!cur || cur.name !== g){ cur = {name:g, rows:[]}; groups.push(cur); }
+      cur.rows.push(r);
+    });
+    const wdLine = v => v > 0 ? `<div class="wd">withdrawn ${fmt(v)}</div>` : "";
+    groups.forEach(g => {
+      const sum = k => g.rows.reduce((t, r) => t + (r[k] || 0), 0);
+      const first = g.rows[0], lastR = g.rows[g.rows.length - 1];
+      const isOpen = openGroups.has(g.name);
+      const h = document.createElement("tr");
+      h.className = "grp";
+      h.innerHTML = `<td colspan="2"><button type="button" class="grp-btn" data-grp="${g.name}" aria-expanded="${isOpen}"><span class="chev"></span>${g.name} <span class="tag">FY ${first.label} to ${lastR.label} · ${g.rows.length} yrs</span></button></td><td>${fmt(first.open)}</td><td>${fmt(sum("inv"))}${wdLine(sum("wd"))}</td><td class="int">${fmt(sum("int"))}</td><td>${fmt(lastR.close)}</td>`;
+      rows.appendChild(h);
+      g.rows.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.className = "det";
+      tr.hidden = !isOpen;
+      const segName = [...r.segs].join(" / ");
+      tr.innerHTML = `<td>FY ${r.label}</td><td class="tag">${segName}</td><td>${fmt(r.open)}</td><td class="invcell${r.edited ? " edited" : ""}${r.inv < 0 ? " neg" : ""}"><input class="inv" type="number" step="1000" data-fy="${r.label}" value="${Math.round(r.inv)}" aria-label="Investment FY ${r.label}">${r.edited ? `<button type="button" class="undo" data-fy="${r.label}" aria-label="Undo edit FY ${r.label}" title="Undo edit">×</button>` : ""}</td><td class="int">${fmt(r.int)}</td><td>${fmt(r.close)}</td>`;
+      rows.appendChild(tr);
+      });
+    });
+    foot.innerHTML = `<tr><td>Total</td><td>${out.length} years</td><td></td><td>${fmt(totInv)}${wdLine(totWd)}</td><td>${fmt(totInt)}</td><td>${fmt(bal)}</td></tr>`;
+
+    milestones.forEach(m => {
+      const li = document.createElement("li");
+      li.innerHTML = `${m.name} ends ${idxLabel(m.at)}: <b>${fmt(m.bal)}</b>`;
+      ms.appendChild(li);
+    });
+
+    $("sInv").textContent = fmt(totInv + totWd);
+    $("sInt").textContent = fmt(totInt);
+    $("sFinal").textContent = fmt(bal);
+    $("wdStat").hidden = totWd <= 0;
+    $("sWd").textContent = fmt(totWd);
+  }
+
+  let matTouched = false;
+  $("maturity").addEventListener("input", () => { matTouched = true; });
+  $("asOf").addEventListener("input", () => {
+    const a = parseDate($("asOf").value);
+    if(matTouched || !a) return;
+    const fyEnd = a.m >= 3 ? a.y + 1 : a.y;
+    $("maturity").value = (fyEnd + 15) + "-03-31";
+  });
+  ["monthly","rate","balance","asOf","maturity"].forEach(id => $(id).addEventListener("input", calc));
+  $("freq").addEventListener("change", () => {
+    const y = $("freq").value === "yearly", amt = $("monthly");
+    $("amtLbl").textContent = y ? "Yearly investment (₹)" : "Monthly investment (₹)";
+    if(y && +amt.value === 12500) amt.value = 150000;
+    if(!y && +amt.value === 150000) amt.value = 12500;
+    calc();
+  });
+  $("rows").addEventListener("click", e => {
+    const g = e.target.closest(".grp-btn");
+    if(!g) return;
+    const n = g.dataset.grp;
+    if(openGroups.has(n)) openGroups.delete(n); else openGroups.add(n);
+    calc();
+  });
+  $("addExt").addEventListener("click", addExt);
+  $("rows").addEventListener("change", e => {
+    const t = e.target;
+    if(!t.classList.contains("inv")) return;
+    if(t.value === "") delete overrides[t.dataset.fy];
+    else overrides[t.dataset.fy] = +t.value || 0;
+    calc();
+  });
+  $("rows").addEventListener("click", e => {
+    const b = e.target.closest(".undo");
+    if(!b) return;
+    delete overrides[b.dataset.fy];
+    calc();
+  });
+  $("clearEdits").addEventListener("click", () => {
+    Object.keys(overrides).forEach(k => delete overrides[k]);
+    calc();
+  });
+  const startY = new Date().getFullYear() + 1;
+  $("asOf").value = startY + "-04-01";
+  $("maturity").value = (startY + 1 + 15) + "-03-31";
+  calc();
+})();
+</script>
+</body>
+</html>

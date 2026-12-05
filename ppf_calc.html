@@ -29,6 +29,7 @@
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none !important}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5}
 main{max-width:980px;margin:0 auto;padding:28px 18px 56px}
@@ -150,7 +151,7 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
   <details class="panel" open>
     <summary><h2>Extensions after maturity</h2></summary>
     <div class="panel-body">
-    <p class="hint" style="margin:0">Each block adds 5 years. Leave empty to stop at maturity. A negative amount means a withdrawal, taken once a year in April; with contribution, ₹500 minimum is still deposited each year. A negative monthly amount is withdrawn as 12× that, in one go.</p>
+    <p class="hint" style="margin:0">Each block adds 5 years. Leave empty to stop at maturity. A negative amount means a withdrawal, taken once a year in April; with contribution, ₹500 minimum is still deposited each year. A negative monthly amount is withdrawn as 12× that, in one go. In extensions, that amount is the first year’s withdrawal; each later year in the block grows by the withdrawal increase rate (6% default).</p>
     <div id="exts"></div>
     <button class="add" id="addExt" type="button">Add 5‑year extension</button>
     </div>
@@ -197,15 +198,19 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
         '<label>Contribution<select class="mode"><option value="monthly">With contribution – monthly</option><option value="yearly">With contribution – yearly</option><option value="without">Without contribution</option></select></label>' +
         '<label class="amtLabel"><span class="amtText">Monthly investment (₹)</span><input class="amt" type="number" step="100"></label>' +
         '<label>Interest rate (%)<input class="erate" type="number" min="0" step="0.05"></label>' +
+        '<label class="inflLabel">Withdrawal increase (% a year)<input class="infl" type="number" step="0.5" value="6"><span class="hint">Year 1 = amount above, then grows by this</span></label>' +
       '</div>';
     const prev = [...$("exts").querySelectorAll(".ext")].pop();
     const src = prev
-      ? {amt: prev.querySelector(".amt").value, mode: prev.querySelector(".mode").value, rate: prev.querySelector(".erate").value}
-      : {amt: $("monthly").value, mode: $("freq").value, rate: $("rate").value};
-    wrap.querySelector(".amt").value = src.amt;
+      ? {amt: prev.querySelector(".amt").value, mode: prev.querySelector(".mode").value, rate: prev.querySelector(".erate").value, infl: prev.querySelector(".infl").value}
+      : {amt: $("monthly").value, mode: $("freq").value, rate: $("rate").value, infl: 6};
+    let amt0 = +src.amt || 0;
+    if(prev && amt0 < 0) amt0 = Math.round(amt0 * Math.pow(1 + (+src.infl || 0) / 100, 5));
+    wrap.querySelector(".amt").value = amt0;
     wrap.querySelector(".mode").value = src.mode;
     wrap.querySelector(".amtText").textContent = src.mode === "yearly" ? "Yearly investment (₹)" : src.mode === "without" ? "Yearly withdrawal (₹, negative)" : "Monthly investment (₹)";
     wrap.querySelector(".erate").value = src.rate;
+    wrap.querySelector(".infl").value = src.infl;
     wrap.querySelector(".remove").addEventListener("click", () => { wrap.remove(); calc(); });
     wrap.querySelector(".mode").addEventListener("change", e => {
       const v = e.target.value, amt = wrap.querySelector(".amt");
@@ -252,7 +257,9 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
       const dep = without ? Math.min(0, raw) : raw;
       const r = Math.max(0, +el.querySelector(".erate").value || 0);
       if(yearlyAmt(dep, mode) > 150000) overCap = true;
-      segs.push({name:"Extension " + (i + 1), from:cursor, to:cursor + 60, dep, freq: without ? "yearly" : mode, noMin: without, rate:r});
+      const infl = +el.querySelector(".infl").value || 0;
+      el.querySelector(".inflLabel").hidden = dep >= 0;
+      segs.push({name:"Extension " + (i + 1), from:cursor, to:cursor + 60, dep, freq: without ? "yearly" : mode, noMin: without, rate:r, infl, wdN:0});
       el.querySelector(".ext-title").textContent = "Extension " + (i + 1) + (without ? (dep < 0 ? " – without contribution, withdrawing" : " – without contribution") : dep < 0 ? " – with contribution, withdrawing (₹500 deposit)" : mode === "yearly" ? " – yearly contribution" : " – monthly contribution");
       el.querySelector(".ext-range").textContent = idxLabel(cursor) + " to " + idxLabel(cursor + 59);
       cursor += 60;
@@ -273,7 +280,7 @@ td .wd{font-size:.75rem;color:var(--warn);font-weight:600}
         fy.segs.add(s.name);
         let dep = 0;
         if(overrides[fy.label] !== undefined){ if(!fy.ovDone){ dep = Math.max(overrides[fy.label], -bal); if(dep < 0) fy.wd = (fy.wd || 0) - dep; fy.ovDone = true; fy.edited = true; } }
-        else if(s.dep < 0){ if(!fy.yearlyDone){ fy.yearlyDone = true; const wd = s.freq === "yearly" ? -s.dep : -s.dep * 12; const minDep = s.noMin ? 0 : 500; dep = Math.max(minDep - wd, -bal); fy.wd = (fy.wd || 0) + (minDep - dep); } }
+        else if(s.dep < 0){ if(!fy.yearlyDone){ fy.yearlyDone = true; const wd = (s.freq === "yearly" ? -s.dep : -s.dep * 12) * Math.pow(1 + (s.infl || 0) / 100, s.wdN || 0); s.wdN = (s.wdN || 0) + 1; const minDep = s.noMin ? 0 : 500; dep = Math.max(minDep - wd, -bal); fy.wd = (fy.wd || 0) + (minDep - dep); } }
         else if(s.freq === "yearly"){ if(!fy.yearlyDone){ dep = s.dep; fy.yearlyDone = true; } }
         else dep = s.dep;
         bal += dep; fy.inv += dep;
